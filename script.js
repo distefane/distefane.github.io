@@ -8,16 +8,43 @@
   menu?.addEventListener('click', () => {const open = nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú');menu.textContent=open?'×':'☰';});
   document.addEventListener('keydown', e => {if(e.key==='Escape' && nav?.classList.contains('open')) {closeMenu();menu.focus();}});
   nav?.addEventListener('click', e => {if(e.target.closest('a'))closeMenu();});
+  // Los archivos pueden estar en JPG, PNG o WebP (también extensiones en mayúsculas).
+  const extensions = ['jpg','jpeg','png','webp','avif','JPG','JPEG','PNG','WEBP','AVIF'];
+  const photos = cfg.photos || {};
+  const photoCache = new Map();
+  const pending = new WeakMap();
+  function loadPhoto(img, key){
+    const token = Symbol(); pending.set(img,token);
+    img.dataset.photo=key; img.classList.remove('loaded');
+    const candidates = [photos[key],photoCache.get(key),...extensions.map(ext=>`assets/${key}.${ext}`)].filter(Boolean);
+    const unique=[...new Set(candidates)];
+    let i=0;
+    function next(){
+      if(pending.get(img)!==token)return;
+      if(i>=unique.length){img.removeAttribute('src');return;}
+      const url=unique[i++]; const test=new Image();
+      test.onload=()=>{if(pending.get(img)!==token)return;photoCache.set(key,url);img.src=url;img.classList.add('loaded');};
+      test.onerror=next; test.src=url;
+    }
+    next();
+  }
+  $$('img[data-photo]').forEach(img=>loadPhoto(img,img.dataset.photo));
   const slides = [
-    {image:'meraki-1',title:'Tu hogar lejos de casa.',href:'hospedaje.html',alt:'Ilustración conceptual de un interior residencial moderno',label:'Ver hospedaje'},
-    {image:'industrial',title:'El espacio para crecer.',href:'comercial.html',alt:'Ilustración conceptual de una ofibodega',label:'Ver espacios comerciales'},
-    {image:'future',title:'Nuevos horizontes en 2027.',href:'proyectos.html',alt:'Ilustración conceptual de apartamentos futuros',label:'Ver futuros proyectos'}
+    ['meraki1','Meraki 10 · 1802','meraki101802'],
+    ['meraki2','Meraki 10 · 1902','meraki101902'],
+    ['meraki3','Meraki 10 · 1405','meraki101405'],
+    ['brunello','Brunello · 1004','brunello1004'],
+    ['shift','Shift · 611D','shift611d']
   ];
-  $$('[data-slide]').forEach(btn => btn.addEventListener('click', () => {
-    const i=Number(btn.dataset.slide), slide=slides[i];
-    $('#hero-img').src=`assets/${slide.image}.svg`; $('#hero-img').alt=slide.alt;
-    $('#hero-index').textContent=`0${i+1} / 03`; $('#hero-title').textContent=slide.title;
-    $('#hero-link').href=slide.href; $('#hero-link').setAttribute('aria-label',slide.label);
+  $$('[data-slide]').forEach(btn=>btn.addEventListener('click',()=>{
+    const i=Number(btn.dataset.slide),[key,title,slug]=slides[i];
+    const img=$('#hero-img'); img.alt=`Apartamento ${title}`;
+    $('.hero-image .photo-placeholder').textContent=title;
+    loadPhoto(img,key);
+    $('#hero-index').textContent=`0${i+1} / 05`;
+    $('#hero-title').textContent=title;
+    $('#hero-link').href=`https://www.airbnb.com/h/${slug}`;
+    $('#hero-link').setAttribute('aria-label',`Ver ${title} en Airbnb`);
     $$('[data-slide]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
   }));
   $$('[data-filter-group]').forEach(group => {
@@ -51,8 +78,4 @@
     });
   });
   $$('[data-year]').forEach(el=>el.textContent=new Date().getFullYear());
-  if('IntersectionObserver' in window&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('visible');observer.unobserve(entry.target);}}),{threshold:.08});
-    $$('.section').forEach(el=>{if(el.getBoundingClientRect().top>innerHeight){el.classList.add('reveal');observer.observe(el);}});document.body.classList.add('reveal-ready');
-  }
 })();
